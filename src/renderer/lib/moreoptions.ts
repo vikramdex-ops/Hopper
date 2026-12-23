@@ -34,7 +34,7 @@ function runHopper(v: HopperVerb, t: Target) {
       if (!t.inPane) return void pane.navigate(paths[0])
       return pane.targets().slice(0, 12).forEach((r) => void app.openEntry(r))
     case 'newTab':
-      return paths.forEach((p) => pane.openTab(p, false))
+      return (t.inPane ? pane.targets().filter((r) => r.dir).map((r) => r.path) : paths).forEach((p) => pane.openTab(p, false))
     case 'cut':
     case 'copy':
       return void app.copyToClipboard(v === 'cut')
@@ -101,7 +101,7 @@ async function read(t: Target, extended: boolean): Promise<MenuItem[]> {
         const { label, accel, keys } = shellLabel(it)
         const own = hopperVerb(it.verb, { dirs: t.dirs, background: !t.paths.length, inPane: t.inPane })
         return {
-          label: windowsTwin(it.verb) ? `${label} (Windows)` : label,
+          label: own === 'newTab' ? 'Open in new tab' : windowsTwin(it.verb) ? `${label} (Windows)` : label,
           accel,
           keys,
           image: it.icon,

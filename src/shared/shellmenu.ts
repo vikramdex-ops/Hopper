@@ -56,7 +56,7 @@ export function hopperVerb(verb: string | undefined, t: { dirs: boolean; backgro
     case 'opennewwindow':
     case 'opennewprocess':
     case 'opennewtab':
-      return t.dirs ? 'newTab' : null
+      return t.background ? null : 'newTab' // of a mixed selection, the folders
     case 'cut':
     case 'copy':
     case 'delete':

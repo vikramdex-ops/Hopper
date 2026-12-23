@@ -182,7 +182,8 @@
     const r = rows[i]
     headFocus = null
     pendingSingle = -1
-    if (e.shiftKey) pane.selectIndex(i, e.ctrlKey ? 'rangeAdd' : 'range')
+    // Shift+right-click asks for the extended menu of this item; it is not a range selection
+    if (e.shiftKey && e.button === 0) pane.selectIndex(i, e.ctrlKey ? 'rangeAdd' : 'range')
     else if (e.ctrlKey) pane.selectIndex(i, 'toggle')
     else if (!isSel(r)) pane.selectIndex(i, 'single')
     else {

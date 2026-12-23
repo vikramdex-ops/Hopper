@@ -14,6 +14,8 @@
     parent: number
     /** that item's edges, to flip to its left side */
     from?: DOMRect
+    /** height limit while the pointer is on a list that grows */
+    max?: number
     key: number
   }
 
@@ -52,6 +54,7 @@
     const el = els[n]
     const l = levels[n]
     if (!el || !l) return
+    if (l.max) return // stays where the pointer is on it
     const w = el.offsetWidth
     const h = el.offsetHeight
     let { x, y } = l
@@ -106,7 +109,9 @@
     const show = async (items: MenuItem[]) => {
       if (!here()) return
       const was = levels[at].items[hot[at]]
-      levels = levels.map((v, k) => (k === at ? { ...v, items: items.length ? items : empty } : v))
+      // under the pointer a growing list must not move, or a click lands on another entry: it scrolls instead
+      const max = els[at]?.matches(':hover') && levels[at].items !== loading ? window.innerHeight - levels[at].y - 8 : undefined
+      levels = levels.map((v, k) => (k === at ? { ...v, max, items: items.length ? items : empty } : v))
       // entries that arrive later must not move the highlight
       if (was) hot[at] = levels[at].items.findIndex((x) => x.label === was.label)
       await tick()
@@ -132,7 +137,10 @@
     if (byKey && here()) focusItem(at, first(at))
   }
 
-  function enter(n: number, i: number) {
+  /** The pointer moved onto an item. A menu that opens or changes under a resting pointer sends no movement,
+   *  so it does not take the highlight from the keyboard. */
+  function enter(e: MouseEvent, n: number, i: number) {
+    if ((!e.movementX && !e.movementY) || hot[n] === i) return
     clearTimeout(hover)
     hot[n] = i
     if (levels[n + 1]?.parent === i) return
@@ -190,7 +198,7 @@
   <div class="scrim" onmousedown={close} oncontextmenu={(e) => { e.preventDefault(); close() }} role="presentation"></div>
   <div role="presentation" onkeydown={key}>
     {#each levels as l, n (l.key)}
-      <div class="menu" bind:this={els[n]} style:left={`${l.x}px`} style:top={`${l.y}px`} tabindex="-1" role="menu">
+      <div class="menu" bind:this={els[n]} style:left={`${l.x}px`} style:top={`${l.y}px`} style:max-height={l.max ? `${l.max}px` : undefined} tabindex="-1" role="menu">
         {#each l.items as it, i (i)}
           {#if it.separator}
             {#if i > 0 && i < l.items.length - 1 && !l.items[i - 1]?.separator}<div class="sep"></div>{/if}
@@ -198,7 +206,7 @@
             <button class="mi" data-i={i} class:hot={hot[n] === i || levels[n + 1]?.parent === i} class:danger={it.danger} disabled={it.disabled} role="menuitem" tabindex="-1"
               aria-haspopup={isSub(it) ? 'menu' : undefined} aria-expanded={isSub(it) ? levels[n + 1]?.parent === i : undefined}
               title={(it.label?.length ?? 0) > 40 ? it.label : undefined}
-              onmouseenter={() => enter(n, i)}
+              onmousemove={(e) => enter(e, n, i)}
               onclick={() => (isSub(it) ? openSub(n, i) : choose(it))}>
               <span class="ic">{#if it.busy}<span class="spin"></span>{:else if it.checked}<Icon name="check" />{:else if it.color}<span class="dot" style:background={it.color}></span>{:else if it.image}<img src={it.image} alt="" />{:else if it.icon}<Icon name={it.icon} />{/if}</span>
               <span class="lbl ellipsis">{it.label}</span>
@@ -257,8 +265,7 @@
   .mi:disabled {
     color: var(--text-3);
   }
-  .mi.hot:not(:disabled),
-  .mi:hover:not(:disabled) {
+  .mi.hot:not(:disabled) {
     background: var(--hover);
   }
   .mi.danger:not(:disabled) .ic {
