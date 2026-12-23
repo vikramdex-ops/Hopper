@@ -4,6 +4,16 @@ All notable changes to Hopper (formerly Xplorer² Modern) are documented here. T
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.11.0] — 2026-12-23
+
+### Changed
+- **Mapping a network drive is easier.** A **+** button beside *This PC* in the sidebar opens *Map
+  network drive*, and so do the right-click menus of Network, of each computer and of saved places.
+- The *Map network drive* window lists saved places and the computers on the network: click a
+  computer to see its shared folders, then the folder to map. Typing a path still works, and typing
+  only a computer's name lists its shared folders. If a computer needs another account, you can sign
+  in from there, and Hopper says when a folder is already mapped.
+
 ## [2.10.4] — 2026-12-23
 
 ### Fixed

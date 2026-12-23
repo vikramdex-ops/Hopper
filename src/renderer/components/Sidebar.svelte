@@ -39,6 +39,7 @@
     e.preventDefault()
     app.openMenu(e.clientX, e.clientY, [
       { label: 'Open Network', icon: 'network', run: () => go(VIRTUAL.network) },
+      { label: 'Map network drive…', icon: 'drive', run: () => void net.mapDrive() },
       { label: 'Add a network place…', icon: 'plus', run: () => void net.addPlace() },
       { label: 'Look for computers again', icon: 'refresh', disabled: net.busy > 0, run: () => net.scan(true) },
       { separator: true },
@@ -54,6 +55,7 @@
       { label: 'Open in new tab', icon: 'plus', run: () => void net.open(app.active, p.path, { newTab: true }) },
       ...(app.dual && t ? [{ label: 'Open in other pane', icon: 'dualPane', run: () => void net.open(app.other, p.path) }] : []),
       { separator: true },
+      { label: 'Map network drive…', icon: 'drive', run: () => void net.mapDrive(p.path) },
       { label: 'Rename…', icon: 'rename', run: () => void net.renamePlace(p.id) },
       { label: 'Remove from Network', icon: 'delete', run: () => net.removePlace(p.id) }
     ])
@@ -263,7 +265,10 @@
       {/each}
     {/if}
 
-    <div class="head">This PC</div>
+    <div class="head pc-head">
+      <span>This PC</span>
+      <button class="mini" title="Map network drive" aria-label="Map network drive" onclick={() => void net.mapDrive()}><Icon name="plus" size={14} /></button>
+    </div>
     {#each app.drives as d (d.root)}
       {@const used = d.total ? 1 - d.free / d.total : 0}
       <button class="row drive" class:on={here.startsWith(d.root.toLowerCase()) && here.length <= 3} class:drop={dropKey === d.root} class:dim={!d.ready}
@@ -448,7 +453,8 @@
     display: flex;
     align-items: center;
   }
-  .people-head span {
+  .people-head span,
+  .pc-head span {
     flex: 1;
   }
   .netnode {
@@ -459,6 +465,7 @@
     padding: 0 4px 0 0;
   }
   .nethead > .twist,
+  .pc-head > .mini,
   .nethead > .mini {
     flex: none;
     width: 22px;
