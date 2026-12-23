@@ -76,6 +76,25 @@ after(() => {
   if (process.platform === 'win32' && has(ROOT)) reg('delete', ROOT, '/f')
 })
 
+// on its own, before the side-by-side tests: it breaks the temp folder every registry read goes through
+test('a registry read that fails is tried again, and never taken for a missing value', { skip: process.platform !== 'win32' }, async () => {
+  const { assoc } = sandbox('retry')
+  await assoc.apply()
+  const { TEMP, TMP } = process.env
+  const restore = () => Object.assign(process.env, { TEMP, TMP })
+  const breakTemp = () => (process.env.TEMP = process.env.TMP = `${TEMP}\\hopper-no-such-folder-${process.pid}`)
+  try {
+    breakTemp()
+    setTimeout(restore, 250)
+    assert.equal((await assoc.status()).state, 'set', 'recovers')
+    breakTemp()
+    await assert.rejects(assoc.status(), /Could not read/, 'an error, not "not-set"')
+  } finally {
+    restore()
+  }
+  await assoc.revert()
+})
+
 // each test has its own key, so they can run side by side
 describe('registration', { concurrency: true, skip: process.platform !== 'win32' }, () => {
   test('folders, drives and network computers all default to Hopper; revert restores what was there', async () => {

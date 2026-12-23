@@ -38,7 +38,8 @@ function reg(args, timeout = 8000) {
   return new Promise(resolve => {
     execFile('reg.exe', args, { windowsHide: true, timeout, maxBuffer: 1024 * 1024 },
       (error, stdout, stderr) => resolve({
-        code: error && typeof error.code === 'number' ? error.code : 0,
+        // no exit code (timed out, could not start) is a failure, not a success
+        code: error ? (typeof error.code === 'number' ? error.code : -1) : 0,
         out: String(stdout || '') + String(stderr || '')
       }));
   });
@@ -47,10 +48,32 @@ function reg(args, timeout = 8000) {
 /** Does the key itself exist? */
 async function keyExists(key) {
   const r = await reg(['query', key]);
+  if (r.code < 0) throw new Error(`Windows did not answer when asked for ${key}`);
   return r.code === 0;
 }
 
 let qseq = 0;
+
+/**
+ * The text of `reg export`, or null when the key is not there. The export goes through a temp file, and
+ * now and then Windows cannot write it ("Unable to write to the file", about 1 in 250 on a busy PC).
+ * That says nothing about the key, so it is tried again, and never reported as a missing value.
+ */
+async function exportKey(key) {
+  let why = '';
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, attempt * 100));
+    const file = path.join(os.tmpdir(), `hopper-q${process.pid}-${qseq++}.reg`);
+    try {
+      const r = await reg(['export', key, file, '/y'], 10000);
+      if (r.code === 0) return fs.readFileSync(file, 'utf16le');
+      why = r.out.trim();
+      if (!await keyExists(key)) return null;
+    } catch (e) { why = String(e?.message ?? e); }
+    finally { try { fs.unlinkSync(file); } catch { /* best effort */ } }
+  }
+  throw new Error(`Could not read ${key} from the registry. ${why}`);
+}
 
 /**
  * Read a key's default value. Uses `reg export` (UTF-16LE file) instead of
@@ -60,13 +83,8 @@ let qseq = 0;
  * Returns { exists, value } where `exists` means the default value is present.
  */
 async function query(key) {
-  const file = path.join(os.tmpdir(), `hopper-q${process.pid}-${qseq++}.reg`);
-  const r = await reg(['export', key, file, '/y'], 10000);
-  if (r.code !== 0) { try { fs.unlinkSync(file); } catch { /* best effort */ } return { exists: false, value: null }; }
-  let text = '';
-  try { text = fs.readFileSync(file, 'utf16le'); }
-  catch { return { exists: false, value: null }; }
-  finally { try { fs.unlinkSync(file); } catch { /* best effort */ } }
+  const text = await exportKey(key);
+  if (text === null) return { exists: false, value: null };
   // The export is recursive: only the first section is this key, the rest are its subkeys.
   let sections = 0;
   for (const line of text.split(/\r?\n/)) {

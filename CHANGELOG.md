@@ -4,6 +4,14 @@ All notable changes to Hopper (formerly Xplorer² Modern) are documented here. T
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.12.1] — 2026-12-23
+
+### Fixed
+- **Hopper sometimes said it was not the default file manager when it was**, and could skip its
+  start-up check of Win+E and network computers. Windows now and then fails to hand over a registry
+  value, and Hopper took that for a missing one. It now tries again, and shows an error in Settings
+  if the value still cannot be read.
+
 ## [2.12.0] — 2026-12-23
 
 ### Changed
