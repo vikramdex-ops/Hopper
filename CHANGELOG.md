@@ -6,6 +6,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 
 ## [Unreleased]
 
+### Changed
+- **More options opens in Hopper's own menu.** It used to bring up the Windows Explorer right-click
+  menu. Now its commands, including those other programs add (7-Zip, WinRAR, PDF editors, antivirus,
+  *Send to*, *Open with*), open beside Hopper's menu in the same look, with their icons and submenus,
+  and run from there. It is also on the right-click menu of drives in the sidebar.
+- Commands Hopper has itself (Open and Open in new tab for folders, Cut, Copy, Paste, Delete, Create
+  shortcut, Open file location) are done by Hopper, so they no longer open an Explorer window.
+  Windows' own *Properties* and *Pin to Quick access* are still there, marked *(Windows)*.
+- A program whose menu commands hang or crash no longer affects the rest of Hopper: Hopper says so
+  and carries on.
+- **All menus work from the keyboard**: arrow keys into and out of submenus, Home, End, and letters.
+  Shift+F10 opens *More options* at the selected item.
+
 ### Fixed
 - **Folders opened from Win+R, the desktop or another app while Hopper was already running** showed a
   broken `--allow-file-access-from-files` tab instead of the folder. The path now reaches the running
@@ -16,6 +29,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 - **Revert of the default file manager** could leave another program's menu label (such as "Open with …")
   behind as the default action for folders and drives. It now puts back exactly what was there, also on
   PCs where an older version made Hopper the default.
+- *Send to* lists the program shortcuts in the Send to folder, which Windows leaves out for programs
+  other than Explorer.
+- Shift+right-click opens the menu for the item clicked. It used to select everything between that
+  item and the last one selected.
 
 ## [2.11.0] — 2026-12-23
 

@@ -7,7 +7,7 @@
   import { kindOf, typeLabel, KIND_COLOR, KIND_ICON, THUMB_KINDS } from '../lib/filetypes'
   import { startDrag, dropPaths, dropOp, isNoopDrop, hasFiles } from '../lib/dnd'
   import { fileMenu, backgroundMenu } from '../lib/ctxmenu'
-  import { canWindowsMenu, windowsMenu } from '../lib/winshell'
+  import { canMoreOptions, openMoreOptions } from '../lib/moreoptions'
   import { ATTR, type ColumnSpec } from '@shared/types'
   import Icon from './Icon.svelte'
   import SearchFlow from './SearchFlow.svelte'
@@ -182,7 +182,8 @@
     const r = rows[i]
     headFocus = null
     pendingSingle = -1
-    if (e.shiftKey) pane.selectIndex(i, e.ctrlKey ? 'rangeAdd' : 'range')
+    // Shift+right-click asks for the extended menu of this item; it is not a range selection
+    if (e.shiftKey && e.button === 0) pane.selectIndex(i, e.ctrlKey ? 'rangeAdd' : 'range')
     else if (e.ctrlKey) pane.selectIndex(i, 'toggle')
     else if (!isSel(r)) pane.selectIndex(i, 'single')
     else {
@@ -210,13 +211,13 @@
   function ctx(e: MouseEvent, i: number | null) {
     e.preventDefault()
     pane.app.setActive(pane.index)
-    // Shift+right-click: the Windows menu straight away, with its extended verbs (as in Explorer)
+    // Shift+right-click: More options straight away, with the extended commands (as in Explorer)
     if (e.shiftKey) {
       if (i !== null && !isSel(rows[i])) pane.selectIndex(i, 'single')
       const paths = i === null ? [] : pane.targets().map((t) => t.path)
       if (i === null) pane.clearSelection()
-      if (canWindowsMenu(pane, paths)) {
-        void windowsMenu(pane, paths, true)
+      if (canMoreOptions(pane, paths)) {
+        void openMoreOptions(pane, paths, true, { x: e.clientX, y: e.clientY })
         return
       }
     }

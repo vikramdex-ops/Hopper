@@ -7,7 +7,8 @@ import { kindOf } from './filetypes'
 import { dirname } from './format'
 import { copyPaths, PATH_MODES, type PathMode } from './pathcopy'
 import { net } from './network.svelte'
-import { canWindowsMenu, createShortcuts, runAsAdmin, windowsMenu } from './winshell'
+import { createShortcuts, runAsAdmin } from './winshell'
+import { canMoreOptions, openMoreOptions } from './moreoptions'
 import { canRunAsAdmin } from '@shared/shellops'
 import { mappableUnc } from '@shared/network'
 import { GROUP_BY } from '@shared/listing'
@@ -127,7 +128,7 @@ export const commands: Command[] = [
   { id: 'file.open', label: 'Open', group: 'File', icon: 'open', keys: ['Enter'], when: hasTargets, run: () => { for (const e of T().slice(0, 12)) void app.openEntry(e) } },
   { id: 'file.openNewTab', label: 'Open in new tab', group: 'File', icon: 'plus', keys: ['Ctrl+Enter'], when: () => T().some((e) => e.dir), run: () => { for (const e of T().filter((x) => x.dir)) app.active.openTab(e.path, false) } },
   { id: 'file.openWith', label: 'Open with…', group: 'File', icon: 'openWith', when: () => T().length === 1 && !T()[0].dir, run: () => dialogs.openWith?.(T()[0]) },
-  { id: 'file.moreOptions', label: 'More options', group: 'File', icon: 'windows', keys: ['Shift+F10'], when: () => canWindowsMenu(app.active, T().map((e) => e.path)), run: () => windowsMenu(app.active, T().map((e) => e.path)) },
+  { id: 'file.moreOptions', label: 'More options', group: 'File', icon: 'more', keys: ['Shift+F10'], when: () => canMoreOptions(app.active, T().map((e) => e.path)), run: () => openMoreOptions(app.active, T().map((e) => e.path)) },
   { id: 'file.createShortcut', label: 'Create shortcut', group: 'New', icon: 'link', when: realTargets, run: () => createShortcuts(T().map((e) => e.path)) },
   { id: 'file.runAsAdmin', label: 'Run as administrator', group: 'File', icon: 'shield', when: () => realTargets() && T().length === 1 && !T()[0].dir && canRunAsAdmin(T()[0].ext), run: () => runAsAdmin(T()[0].path) },
   { id: 'file.whoHasOpen', label: 'Who has this open?', group: 'File', icon: 'lock', when: realTargets, run: () => unlockUi.open(paths()) },

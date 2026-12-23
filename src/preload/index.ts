@@ -43,8 +43,11 @@ const api = {
     openWithList: invoke('shell:openWithList'),
     openWithInvoke: invoke('shell:openWithInvoke'),
     openWithApp: invoke('shell:openWithApp'),
-    /** the real Windows context menu (More options); resolves when it closes: { invoked, verb? } */
-    menu: invoke('shell:menu'),
+    /** More options: the Windows menu's commands, read (menuOpen, menuSub) and run (menuInvoke) without showing it */
+    menuOpen: invoke('shell:menuOpen'),
+    menuSub: invoke('shell:menuSub'),
+    menuInvoke: invoke('shell:menuInvoke'),
+    menuClose: invoke('shell:menuClose'),
     createShortcut: invoke('shell:createShortcut'),
     readShortcut: invoke('shell:readShortcut'),
     runAsAdmin: invoke('shell:runAsAdmin'),

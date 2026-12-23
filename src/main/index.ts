@@ -15,6 +15,7 @@ import { registerReachIpc } from './reach'
 import { startOfficeSync } from './officeops'
 import { OfficeStore, SettingsStore } from './store'
 import { HopperShell } from '@shared/hshell'
+import { ShellMenus } from './shellmenu'
 import { initUpdater } from './updater'
 import { initShareHost, shareHostActive, shareHostRunning, stopShareHost } from './sharehost'
 import { trace } from '@shared/trace'
@@ -369,6 +370,7 @@ app.whenReady().then(async () => {
   ctx.office = new OfficeStore()
   // exits after two quiet minutes (~25 MB each helper); starts again on the next call
   ctx.shell = new HopperShell(paths.helper(), 120_000)
+  ctx.shellMenus = new ShellMenus(() => new HopperShell(paths.helper(), 120_000, ['--menu']))
   ctx.quitting = false
   ctx.pendingOpen = [...openPaths(process.argv), ...earlyOpen]
   await ctx.office.load(ctx.settings.data.officeConfigPath)
@@ -417,6 +419,7 @@ app.on('will-quit', (e) => {
     return
   }
   ctx.shell?.dispose()
+  ctx.shellMenus?.dispose()
   ctx.engine?.kill()
   // Let the LAN process say "bye" so colleagues see us go offline at once.
   if (ctx.lan) {

@@ -123,7 +123,7 @@ the coffee is ready, and never wonder whether a copy over the network really fin
 
 ## What's new in 2.8
 
-- **More options**: the real Windows right-click menu (7-Zip, TortoiseGit, Bluebeam, Send to …) at
+- **More options**: the commands of the Windows right-click menu (7-Zip, TortoiseGit, Bluebeam, Send to …) at
   the bottom of Hopper's own; **Create shortcut**, **Run as administrator**, **Map network drive**.
 - **Group by** type, date, size, name or label; **each folder remembers its view**.
 - **Search filters** (`date:`, `size:`, `type:`, `label:`) and **smart folders** from saved searches.
@@ -362,7 +362,7 @@ src/engine/    utility process: listing, transfer queue, undo, 7-Zip, search ind
 src/lan/       utility process: discovery, TLS-PSK transfers, server inbox, Cliq bot
 src/renderer/  Svelte 5 UI
 src/shared/    types, RPC, revision rules
-native/        HopperShell.cs: FindFirstFileEx listing, Explorer clipboard, shell context menu,
+native/        HopperShell.cs: FindFirstFileEx listing, Explorer clipboard, shell menu commands,
                properties, drives, Recycle Bin
 vendor/7zip/   7-Zip 26.05 (LGPL, see vendor/7zip/License.txt)
 ```
