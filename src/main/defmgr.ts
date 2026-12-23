@@ -4,8 +4,12 @@
 // Windows has no supported API for replacing File Explorer as the default file
 // manager, so this does what every alternative file manager does: it registers
 // per-user shell verbs under HKCU\Software\Classes for real filesystem folders
-// (Directory) and drives (Drive), plus an optional background verb, snapshots
-// whatever was there before, and can restore it exactly.
+// (Directory), drives (Drive) and network computers (NetServer), plus an optional
+// background verb, snapshots whatever was there before, and can restore it exactly.
+//
+// Win+R runs the class's default verb inside explorer.exe: Drive for `X:\`, Directory for a folder,
+// `\\server\share` and anything below it, NetServer for a bare `\\server`. A class with no verb of
+// ours falls back to Folder, which is File Explorer.
 //
 // Deliberately NOT touched:
 //   - Folder (special/virtual folders: This PC, Recycle Bin, Control Panel)
@@ -27,8 +31,7 @@ import path from 'node:path';
 
 const VERB = 'Hopper';
 // Win+E (and Explorer's "open new window") target. Same id on Windows 10 and 11.
-const WINE_CLSID = 'HKCU\\Software\\Classes\\CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}';
-const WINE_VERB = `${WINE_CLSID}\\shell\\opennewwindow`;
+const WINE_CLSID = '{52205fd8-5dfb-447d-801a-d0b52f2e83e1}';
 const APP_NAME = 'Hopper';
 
 function reg(args, timeout = 8000) {
@@ -64,7 +67,10 @@ async function query(key) {
   try { text = fs.readFileSync(file, 'utf16le'); }
   catch { return { exists: false, value: null }; }
   finally { try { fs.unlinkSync(file); } catch { /* best effort */ } }
+  // The export is recursive: only the first section is this key, the rest are its subkeys.
+  let sections = 0;
   for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith('[') && ++sections > 1) break;
     // `@="data"` with \" and \\ escapes (verified against reg export output)
     const m = line.match(/^@="((?:[^"\\]|\\.)*)"\s*$/);
     if (m) return { exists: true, value: m[1].replace(/\\([\\"])/g, '$1') };
@@ -100,6 +106,15 @@ async function deleteValue(key) {
   return r.code === 0 || /unable to find/i.test(r.out);
 }
 
+/** Delete a key that holds neither values nor subkeys (reg query then prints nothing). */
+async function deleteIfEmpty(key) {
+  const r = await reg(['query', key]);
+  if (r.code === 0 && !r.out.trim()) await deleteKey(key);
+}
+
+/** Is this value set, and to something other than ours? */
+const foreign = (q, ours) => q.exists && !!q.value && q.value !== ours;
+
 /** Ask the shell to re-read associations (SHChangeNotify via PowerShell, best effort). */
 function notifyShell() {
   if (process.platform !== 'win32') return Promise.resolve(false);
@@ -121,18 +136,22 @@ class FolderAssociation {
     this.isPackaged = !!opts.isPackaged;
     this.getBackup = opts.getBackup;
     this.setBackup = opts.setBackup;
-    // Overridable so the test harness can point at sandbox keys.
-    const base = opts.registryBase || {
-      directory: 'HKCU\\Software\\Classes\\Directory',
-      drive: 'HKCU\\Software\\Classes\\Drive',
-      background: 'HKCU\\Software\\Classes\\Directory\\Background'
-    };
+    this.notify = opts.notify || notifyShell;
+    // Overridable so the test harness can point at a sandbox key.
+    const classes = opts.classesKey || 'HKCU\\Software\\Classes';
     this.keys = {
-      directory: `${base.directory}\\shell`,
-      drive: `${base.drive}\\shell`,
-      background: `${base.background}\\shell`
+      directory: `${classes}\\Directory\\shell`,
+      drive: `${classes}\\Drive\\shell`,
+      server: `${classes}\\NetServer\\shell`,
+      background: `${classes}\\Directory\\Background\\shell`
     };
+    this.winEClsid = `${classes}\\CLSID\\${WINE_CLSID}`;
+    this.winEVerb = `${this.winEClsid}\\shell\\opennewwindow`;
+    this.appPaths = opts.appPathsKey || 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths';
   }
+
+  /** The classes whose default verb is Hopper while it owns folders. */
+  get owned() { return [this.keys.directory, this.keys.drive, this.keys.server]; }
 
   expectedCommand(arg = '%1') {
     return `"${this.exePath}" --open "${arg}"`;
@@ -147,26 +166,92 @@ class FolderAssociation {
   async applyWinE() {
     const b = this.getBackup();
     if (b && b.winE === undefined) {
-      this.setBackup({ ...b, winE: { clsidExisted: await keyExists(WINE_CLSID) } });
+      this.setBackup({ ...b, winE: { clsidExisted: await keyExists(this.winEClsid) } });
     }
-    await mustSet(`${WINE_VERB}\\command`, this.winECommand());
-    await mustSet(`${WINE_VERB}\\command`, '', 'DelegateExecute');
+    await mustSet(`${this.winEVerb}\\command`, this.winECommand());
+    await mustSet(`${this.winEVerb}\\command`, '', 'DelegateExecute');
   }
 
-  /** Startup repair: a PC set as default before Win+E support gets it without a re-toggle. */
-  async ensureWinE() {
+  /**
+   * Startup repair: a PC set as default by an older Hopper gets Win+E and network computers
+   * without a re-toggle. A NetServer default that belongs to another app is left alone.
+   */
+  async ensureComplete() {
     if (process.platform !== 'win32' || !this.isPackaged || !this.getBackup()) return false;
     const st = await this.status();
-    if (st.state !== 'set' || st.parts.winE) return false;
-    await this.applyWinE();
-    return true;
+    if (st.state !== 'set') return false;
+    let changed = false;
+    if (!st.parts.winE) { await this.applyWinE(); changed = true; }
+    if (!st.parts.server) {
+      const [def, open] = await Promise.all([query(this.keys.server), query(`${this.keys.server}\\open\\command`)]);
+      if (!foreign(def, VERB) && !foreign(open, this.expectedCommand())) {
+        await this.snapshotServer();
+        await this.own(this.keys.server);
+        await this.notify();
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   async revertWinE(winE) {
-    const cmd = await query(`${WINE_VERB}\\command`);
+    const cmd = await query(`${this.winEVerb}\\command`);
     if (cmd.exists && cmd.value !== this.winECommand()) return; // someone else's now
-    if (winE && winE.clsidExisted === false) await deleteKey(WINE_CLSID);
-    else await deleteKey(WINE_VERB);
+    if (winE && winE.clsidExisted === false) await deleteKey(this.winEClsid);
+    else await deleteKey(this.winEVerb);
+  }
+
+  /** What a class's default verb and `open` command were before Hopper touched them. */
+  async snapshotOf(key) {
+    const items = [];
+    for (const sub of ['', '\\open\\command']) {
+      const full = `${key}${sub}`;
+      const q = await query(full);
+      // Remember whether the `open` verb key itself existed, so revert can
+      // remove the whole subtree we created instead of leaving an empty
+      // command key behind that wins over the machine default.
+      const parent = sub ? `${key}\\open` : null;
+      const parentExisted = parent ? await keyExists(parent) : undefined;
+      items.push({ key: full, existed: q.exists, data: q.value, parentKey: parent, parentExisted });
+    }
+    return items;
+  }
+
+  /**
+   * Up to 2.10.4 a class without a default of its own was snapshotted with the label of its first
+   * subkey ("Open with X"). A real default names a verb, so anything else is not put back.
+   */
+  async couldBeOriginal(item) {
+    const verb = String(item.data || '').split(',')[0].trim();
+    if (item.parentKey || !verb || verb.toLowerCase() === 'none') return true;
+    const cls = item.key.split('\\').slice(-2).join('\\');
+    return await keyExists(`${item.key}\\${verb}`) || await keyExists(`HKCR\\${cls}\\${verb}`);
+  }
+
+  /** Snapshots taken before NetServer was registered get its original values added. */
+  async snapshotServer() {
+    const b = this.getBackup();
+    if (!b?.items || b.items.some(i => i.key === this.keys.server)) return;
+    this.setBackup({ ...b, items: [...b.items, ...await this.snapshotOf(this.keys.server)] });
+  }
+
+  /** "Open in Hopper" on one class. */
+  async addVerb(base, command) {
+    const menu = `Open in ${APP_NAME}`;
+    await mustSet(this.verbKey(base), menu);
+    await mustSet(this.verbKey(base), menu, 'MUIVerb');
+    await mustSet(this.verbKey(base), this.exePath, 'Icon');
+    await mustSet(this.verbCommandKey(base), command);
+  }
+
+  /**
+   * Make our verb the class's default and also own the conventional "open" verb,
+   * since some launchers ask for `open` explicitly.
+   */
+  async own(base) {
+    await this.addVerb(base, this.expectedCommand());
+    await mustSet(base, VERB);
+    await mustSet(`${base}\\open\\command`, this.expectedCommand());
   }
 
   verbKey(base) { return `${base}\\${VERB}`; }
@@ -177,7 +262,9 @@ class FolderAssociation {
     if (process.platform !== 'win32') {
       return { supported: false, state: 'unsupported', label: 'Windows only' };
     }
-    const [dirVerb, dirDef, dirOpen, drvVerb, drvDef, effective] = await Promise.all([
+    const [srvVerb, srvDef, dirVerb, dirDef, dirOpen, drvVerb, drvDef, effective] = await Promise.all([
+      query(this.verbCommandKey(this.keys.server)),
+      query(this.keys.server),
       query(this.verbCommandKey(this.keys.directory)),
       query(this.keys.directory),
       query(`${this.keys.directory}\\open\\command`),
@@ -211,8 +298,9 @@ class FolderAssociation {
       parts: {
         directory: dirOk,
         drive: drvOk,
+        server: srvVerb.value === ours && srvDef.value === VERB,
         background: !!(await query(this.verbCommandKey(this.keys.background))).exists,
-        winE: (await query(`${WINE_VERB}\\command`)).value === this.winECommand()
+        winE: (await query(`${this.winEVerb}\\command`)).value === this.winECommand()
       },
       effectiveCommand: effective.value || '',
       owner,
@@ -230,53 +318,23 @@ class FolderAssociation {
     // Snapshot the original values once, so revert restores the true original
     // even across repeated toggles.
     if (!this.getBackup()) {
-      const snapshot = [];
-      for (const key of [this.keys.directory, this.keys.drive]) {
-        for (const sub of ['', '\\open\\command']) {
-          const full = `${key}${sub}`;
-          const q = await query(full);
-          // Remember whether the `open` verb key itself existed, so revert can
-          // remove the whole subtree we created instead of leaving an empty
-          // command key behind that wins over the machine default.
-          const parent = sub ? `${key}\\open` : null;
-          const parentExisted = parent ? await keyExists(parent) : undefined;
-          snapshot.push({ key: full, existed: q.exists, data: q.value, parentKey: parent, parentExisted });
-        }
-      }
-      this.setBackup({ at: Date.now(), exe: this.exePath, items: snapshot, winE: { clsidExisted: await keyExists(WINE_CLSID) } });
+      const items = [];
+      for (const key of this.owned) items.push(...await this.snapshotOf(key));
+      this.setBackup({ at: Date.now(), exe: this.exePath, items, winE: { clsidExisted: await keyExists(this.winEClsid) } });
     }
+    await this.snapshotServer();
 
-    const cmdDir = this.expectedCommand('%1');
-    const cmdBg = this.expectedCommand('%V');
-    const icon = this.exePath;
-    const menu = `Open in ${APP_NAME}`;
-
-    for (const [base, arg] of [
-      [this.keys.directory, cmdDir],
-      [this.keys.drive, cmdDir],
-      [this.keys.background, cmdBg]
-    ]) {
-      await mustSet(this.verbKey(base), menu);
-      await mustSet(this.verbKey(base), menu, 'MUIVerb');
-      await mustSet(this.verbKey(base), icon, 'Icon');
-      await mustSet(this.verbCommandKey(base), arg);
-    }
-
-    // Make our verb the default and also own the conventional "open" verb,
-    // since some launchers ask for `open` explicitly.
-    for (const base of [this.keys.directory, this.keys.drive]) {
-      await mustSet(base, VERB);
-      await mustSet(`${base}\\open\\command`, cmdDir);
-    }
+    for (const base of this.owned) await this.own(base);
+    await this.addVerb(this.keys.background, this.expectedCommand('%V'));
 
     // ShellExecute("Hopper.exe") discovery.
-    const appPathKey = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${path.basename(this.exePath)}`;
+    const appPathKey = `${this.appPaths}\\${path.basename(this.exePath)}`;
     await mustSet(appPathKey, this.exePath);
     await mustSet(appPathKey, path.dirname(this.exePath), 'Path');
 
     await this.applyWinE();
 
-    await notifyShell();
+    await this.notify();
     return this.status();
   }
 
@@ -300,7 +358,7 @@ class FolderAssociation {
           skipped.push({ key: item.key, data: cur.value });
           continue;
         }
-        if (!item.existed) {
+        if (!item.existed || !await this.couldBeOriginal(item)) {
           await deleteValue(item.key);
           if (item.parentKey && item.parentExisted === false) await deleteKey(item.parentKey);
         } else {
@@ -309,21 +367,24 @@ class FolderAssociation {
       }
     }
 
-    for (const base of [this.keys.directory, this.keys.drive, this.keys.background]) {
+    for (const base of [...this.owned, this.keys.background]) {
       await deleteKey(this.verbKey(base));
     }
     await this.revertWinE(snapshot?.winE);
     // If our `open` override survived (no snapshot), removing it reveals the
     // machine-wide default again.
-    for (const base of [this.keys.directory, this.keys.drive]) {
+    for (const base of this.owned) {
       const open = await query(`${base}\\open\\command`);
       if (open.exists && ours.includes(open.value)) await deleteKey(`${base}\\open`);
       const def = await query(base);
       if (def.exists && def.value === VERB) await deleteValue(base);
     }
+    // Few PCs have a per-user NetServer key of their own: do not leave an empty one behind.
+    await deleteIfEmpty(this.keys.server);
+    await deleteIfEmpty(path.win32.dirname(this.keys.server));
 
     this.setBackup(null);
-    await notifyShell();
+    await this.notify();
     const st = await this.status();
     st.skipped = skipped;
     return st;
@@ -338,7 +399,7 @@ class FolderAssociation {
       else await mustSet(item.key, item.data || '');
     }
     this.setBackup(null);
-    await notifyShell();
+    await this.notify();
     return true;
   }
 }

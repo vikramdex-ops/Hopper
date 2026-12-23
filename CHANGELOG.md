@@ -4,6 +4,19 @@ All notable changes to Hopper (formerly Xplorer² Modern) are documented here. T
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Folders opened from Win+R, the desktop or another app while Hopper was already running** showed a
+  broken `--allow-file-access-from-files` tab instead of the folder. The path now reaches the running
+  Hopper intact, drive roots (`X:\`) included.
+- **`\\server` typed in Win+R opened File Explorer** although Hopper was the default file manager. Hopper
+  now registers for network computers too and shows that computer's shares. A PC where Hopper is already
+  the default gets this when Hopper starts, without setting it again.
+- **Revert of the default file manager** could leave another program's menu label (such as "Open with …")
+  behind as the default action for folders and drives. It now puts back exactly what was there, also on
+  PCs where an older version made Hopper the default.
+
 ## [2.11.0] — 2026-12-23
 
 ### Changed

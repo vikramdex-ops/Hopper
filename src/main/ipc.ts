@@ -57,9 +57,9 @@ async function resolvePasted(text: string): Promise<{ path: string; kind: 'dir' 
   return { path: p, kind: st }
 }
 
-/** Hopper owns folders on this PC: make sure Win+E opens Hopper too (best effort). */
+/** Hopper owns folders on this PC: make sure Win+E and \\server open Hopper too (best effort). */
 export function healFolderAssoc() {
-  setTimeout(() => void assoc().ensureWinE().catch(() => {}), 8000)
+  setTimeout(() => void assoc().ensureComplete().catch(() => {}), 8000)
 }
 
 export function registerIpc() {

@@ -106,6 +106,17 @@
     DeleteRegValue HKCU "Software\Classes\Drive\shell" ""
   ${EndIf}
 
+  ; Network computers (\\server typed in Win+R).
+  ReadRegStr $0 HKCU "Software\Classes\NetServer\shell\open\command" ""
+  StrCpy $2 '"$1" --open "%1"'
+  ${If} $0 == $2
+    DeleteRegKey HKCU "Software\Classes\NetServer\shell\open"
+    DeleteRegValue HKCU "Software\Classes\NetServer\shell" ""
+  ${EndIf}
+  DeleteRegKey HKCU "Software\Classes\NetServer\shell\Hopper"
+  DeleteRegKey /ifempty HKCU "Software\Classes\NetServer\shell"
+  DeleteRegKey /ifempty HKCU "Software\Classes\NetServer"
+
   ; Win+E, when it still starts this Hopper.
   ReadRegStr $0 HKCU "Software\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow\command" ""
   ${If} $0 == '"$1"'

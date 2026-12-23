@@ -9,6 +9,7 @@ import { release } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { handleProtocol, registerSchemes } from './protocol'
 import { healFolderAssoc, registerIpc } from './ipc'
+import { openPaths } from '@shared/openargs'
 import { clip, registerClipboardIpc } from './clipboard'
 import { registerReachIpc } from './reach'
 import { startOfficeSync } from './officeops'
@@ -31,7 +32,9 @@ app.setAppUserModelId(APP_ID)
 // Keep Chromium's own caches off the system drive when a portable/data dir is requested.
 if (process.env.HOPPER_USER_DATA) app.setPath('userData', process.env.HOPPER_USER_DATA)
 
-if (!app.requestSingleInstanceLock()) {
+// The paths travel as the lock's own data: Chromium re-orders the argv it passes to a running
+// Hopper (`--open --allow-file-access-from-files … X:\dir`), which separates --open from its path.
+if (!app.requestSingleInstanceLock({ open: openPaths(process.argv) })) {
   app.exit(0)
 }
 
@@ -60,12 +63,6 @@ function readGpuOff() {
 
 
 const isWin11 = () => Number(release().split('.')[2] ?? 0) >= 22000
-
-function argPaths(argv: string[]) {
-  const out: string[] = []
-  for (let i = 0; i < argv.length; i++) if (argv[i] === '--open' && argv[i + 1]) out.push(argv[++i])
-  return out
-}
 
 function startUtility(name: 'engine' | 'lan') {
   const child = utilityProcess.fork(join(__dirname, `${name}.js`), [], {
@@ -354,9 +351,15 @@ function createTray() {
   return tray
 }
 
-app.on('second-instance', (_e, argv) => {
-  const ps = argPaths(argv)
-  if (!ctx.settings) return
+/** Paths handed over while this Hopper was still starting. */
+const earlyOpen: string[] = []
+
+app.on('second-instance', (_e, argv, _cwd, data) => {
+  const ps = (data as { open?: string[] } | null)?.open ?? openPaths(argv)
+  if (!ctx.settings) {
+    earlyOpen.push(...ps)
+    return
+  }
   showMainWindow()
   for (const p of ps) sendToWindow('hopper:open', p)
 })
@@ -367,7 +370,7 @@ app.whenReady().then(async () => {
   // exits after two quiet minutes (~25 MB each helper); starts again on the next call
   ctx.shell = new HopperShell(paths.helper(), 120_000)
   ctx.quitting = false
-  ctx.pendingOpen = argPaths(process.argv)
+  ctx.pendingOpen = [...openPaths(process.argv), ...earlyOpen]
   await ctx.office.load(ctx.settings.data.officeConfigPath)
   nativeTheme.themeSource = ctx.settings.data.theme
   nativeTheme.on('updated', () => {

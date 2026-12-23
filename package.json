@@ -29,7 +29,7 @@
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder --win --x64",
     "native": "node tools/build-native.mjs",
-    "e2e:all": "node tests/e2e/run.mjs && node tests/e2e/lan.mjs && node tests/e2e/pubshare.mjs && node tests/e2e/pubshare-app.mjs && node tests/e2e/pubshare-staff.mjs && node tests/e2e/pubshare-create-page.mjs"
+    "e2e:all": "node tests/e2e/run.mjs && node tests/e2e/open-path.mjs && node tests/e2e/lan.mjs && node tests/e2e/pubshare.mjs && node tests/e2e/pubshare-app.mjs && node tests/e2e/pubshare-staff.mjs && node tests/e2e/pubshare-create-page.mjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11",
