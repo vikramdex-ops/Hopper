@@ -7,7 +7,8 @@ import { isArchivePath, isVirtual, VIRTUAL, type Pane, type Row } from './pane.s
 import { kindOf } from './filetypes'
 import { basename } from './format'
 import { copyPaths, PATH_MODES } from './pathcopy'
-import { createShortcuts, runAsAdmin, windowsMenu } from './winshell'
+import { createShortcuts, runAsAdmin } from './winshell'
+import { moreOptionsItem } from './moreoptions'
 import { canRunAsAdmin } from '@shared/shellops'
 import { mappableUnc } from '@shared/network'
 import { GROUP_BY } from '@shared/listing'
@@ -149,7 +150,7 @@ export function fileMenu(pane: Pane, targets: Row[]): MenuItem[] {
   if (!virt && !inArchive) {
     m.push({ label: 'Who has this open?', icon: 'lock', run: () => unlockUi.open(paths) })
     m.push({ label: 'Properties', icon: 'info', keys: 'Alt+Enter', run: () => dialogs.properties?.(paths) })
-    m.push({ separator: true }, { label: 'More options', icon: 'windows', keys: 'Shift+F10', run: () => windowsMenu(pane, paths) })
+    m.push({ separator: true }, moreOptionsItem(pane, paths))
   }
   return m
 }
@@ -172,7 +173,7 @@ export function backgroundMenu(pane: Pane): MenuItem[] {
     m.push({ label: watchUi.watchedFolder(pane.path) ? 'Watched folder settings…' : 'Watch this folder…', icon: 'eye', run: () => void watchUi.watch(pane.path) })
     if (mappableUnc(pane.path)) m.push({ label: 'Map network drive…', icon: 'network', run: () => net.mapDrive(pane.path) })
     m.push({ separator: true }, { label: 'Path Copy', icon: 'copyPath', submenu: pathCopyMenu([pane.path]) }, { label: 'Properties', icon: 'info', run: () => dialogs.properties?.([pane.path]) })
-    m.push({ separator: true }, { label: 'More options', icon: 'windows', keys: 'Shift+F10', run: () => windowsMenu(pane, []) })
+    m.push({ separator: true }, moreOptionsItem(pane, []))
   }
   return m
 }

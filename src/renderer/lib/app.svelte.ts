@@ -36,6 +36,14 @@ export interface MenuItem {
   danger?: boolean
   separator?: boolean
   submenu?: MenuItem[]
+  /** a submenu that is read when it opens; `update` replaces its items later (false: it is no longer open) */
+  load?: (update: (items: MenuItem[]) => boolean) => Promise<MenuItem[]>
+  /** a picture (data URL) instead of the icon */
+  image?: string
+  /** a turning circle instead of the icon */
+  busy?: boolean
+  /** the letter that picks the item while the menu is open */
+  accel?: string
   run?: () => void
 }
 
@@ -539,7 +547,27 @@ export class App {
   }
 
   openMenu(x: number, y: number, items: MenuItem[], native?: string[]) {
+    this.menuClosed()
     this.menu = { x, y, items, native }
+    return ++this.menuSeq
+  }
+  private menuSeq = 0
+  private menuClosers: (() => void)[] = []
+
+  /** New items for a menu from openMenu, if it is still open. */
+  updateMenu(seq: number, items: MenuItem[]) {
+    if (this.menu && seq === this.menuSeq) this.menu = { ...this.menu, items }
+  }
+
+  /** Runs f once when the open menu closes, after the chosen item has run. */
+  onMenuClose(f: () => void) {
+    this.menuClosers.push(f)
+  }
+
+  menuClosed() {
+    const fs = this.menuClosers
+    this.menuClosers = []
+    if (fs.length) queueMicrotask(() => fs.forEach((f) => f()))
   }
 
   // ---- file operations ----------------------------------------------------------

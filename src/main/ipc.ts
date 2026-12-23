@@ -172,11 +172,13 @@ export function registerIpc() {
     execFile(exe, [p], { windowsHide: false }).unref()
     return true
   })
-  // "More options": the real Windows context menu (native/ShellMenu.cs). It stays open until the user picks or
-  // clicks away, so there is no practical time limit.
-  h('shell:menu', (paths: string[], folder?: string, extended?: boolean) =>
-    ctx.shell.call('shellMenu', { paths: Array.isArray(paths) ? paths.filter((p) => typeof p === 'string').slice(0, 500) : [], folder: typeof folder === 'string' ? folder : '', extended: extended === true }, 0)
+  // "More options": the Windows menu's commands, for Hopper's own menu (main/shellmenu.ts)
+  h('shell:menuOpen', (paths: string[], folder?: string, extended?: boolean) =>
+    ctx.shellMenus.open(Array.isArray(paths) ? paths.filter((p) => typeof p === 'string').slice(0, 500) : [], typeof folder === 'string' ? folder : '', extended === true)
   )
+  h('shell:menuSub', (token: number, sub: number, again?: boolean) => ctx.shellMenus.sub(Number(token), Number(sub), again === true))
+  h('shell:menuInvoke', (token: number, id: number, sendTo?: string) => ctx.shellMenus.invoke(Number(token), Number(id), typeof sendTo === 'string' ? sendTo : ''))
+  h('shell:menuClose', (token: number) => ctx.shellMenus.close(Number(token)))
   h('shell:createShortcut', async (paths: string[]) => {
     const done: string[] = []
     const failed: { path: string; message: string }[] = []

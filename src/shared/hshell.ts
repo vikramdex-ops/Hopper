@@ -8,8 +8,16 @@ export class HopperShell {
   private pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer?: NodeJS.Timeout }>()
   private idleTimer?: NodeJS.Timeout
 
+  private exe: string
+  private idleMs: number
+  private args: string[]
+
   /** idleMs: let the helper exit after this long with nothing to do (it restarts on the next call). */
-  constructor(private exe: string, private idleMs = 0) {}
+  constructor(exe: string, idleMs = 0, args: string[] = []) {
+    this.exe = exe
+    this.idleMs = idleMs
+    this.args = args
+  }
 
   private settled() {
     if (!this.idleMs || this.pending.size) return
@@ -22,7 +30,7 @@ export class HopperShell {
 
   private start() {
     if (this.proc && this.proc.exitCode === null && !this.proc.killed) return this.proc
-    const proc = spawn(this.exe, [], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const proc = spawn(this.exe, this.args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     proc.stdin.setDefaultEncoding('utf8')
     createInterface({ input: proc.stdout }).on('line', (line) => {
       let msg: any
@@ -41,11 +49,11 @@ export class HopperShell {
     proc.on('exit', () => {
       // an idle helper that was let go must not take a newer one's calls with it
       if (this.proc !== proc) return
-      for (const [, p] of this.pending) p.reject(new Error('HopperShell exited'))
-      this.pending.clear()
       this.proc = undefined
+      this.rejectAll()
     })
     proc.on('error', () => {})
+    proc.stdin.on('error', () => {}) // a helper that just crashed: 'exit' reports it
     this.proc = proc
     return proc
   }
@@ -66,6 +74,23 @@ export class HopperShell {
       this.pending.set(id, entry)
       proc.stdin.write(JSON.stringify({ id, cmd, args }) + '\n')
     })
+  }
+
+  private rejectAll() {
+    for (const [, p] of this.pending) {
+      if (p.timer) clearTimeout(p.timer)
+      p.reject(new Error('HopperShell exited'))
+    }
+    this.pending.clear()
+  }
+
+  /** Ends the helper now, in the middle of whatever it is doing; waiting calls fail. */
+  kill() {
+    clearTimeout(this.idleTimer)
+    const proc = this.proc
+    this.proc = undefined
+    proc?.kill()
+    this.rejectAll()
   }
 
   dispose() {

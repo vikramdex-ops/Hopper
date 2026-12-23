@@ -3,6 +3,7 @@ import { app, MessageChannelMain, nativeTheme, type BrowserWindow, type Tray, ty
 import { join } from 'node:path'
 import { trace } from '@shared/trace'
 import type { HopperShell } from '@shared/hshell'
+import type { ShellMenus } from './shellmenu'
 import type { OfficeStore, SettingsStore } from './store'
 import { effectiveOffice } from './officeops'
 
@@ -19,6 +20,7 @@ export const ctx: {
   settings: SettingsStore
   office: OfficeStore
   shell: HopperShell
+  shellMenus: ShellMenus
   engine?: UtilityProcess
   lan?: UtilityProcess
   quitting: boolean

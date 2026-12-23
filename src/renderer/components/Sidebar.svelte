@@ -4,6 +4,7 @@
   import { VIRTUAL } from '../lib/pane.svelte'
   import { basename, fmtSize, initials, personColor } from '../lib/format'
   import { dialogs } from '../lib/commands'
+  import { moreOptionsItem } from '../lib/moreoptions'
   import { dropPaths, dropOp } from '../lib/dnd'
   import Icon from './Icon.svelte'
   import { net } from '../lib/network.svelte'
@@ -150,7 +151,8 @@
       { label: 'Map network drive…', icon: 'network', run: () => void net.mapDrive() },
       ...(d.kind === 'network' ? [{ label: 'Disconnect', icon: 'close', run: () => void net.unmapDrive(d.root) }] : []),
       { separator: true },
-      { label: 'Properties', icon: 'info', run: () => dialogs.properties?.([d.root]) }
+      { label: 'Properties', icon: 'info', run: () => dialogs.properties?.([d.root]) },
+      moreOptionsItem(app.active, [d.root])
     ])
   }
 

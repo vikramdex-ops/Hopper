@@ -28,6 +28,8 @@ namespace Hopper
         [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
         [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
 
+        [DllImport("kernel32.dll")] static extern uint SetErrorMode(uint mode);
+
         /** Collect and let Windows take back the pages this helper is not using (they return on demand). */
         public static void Trim()
         {
@@ -47,6 +49,8 @@ namespace Hopper
             if (argv.Length > 0 && argv[0] == "--agent") return Agent.Run();
             // Hopper Clipboard: clipboard listener and the Win+V hook (native/Hooks.cs)
             if (argv.Length > 0 && argv[0] == "--hooks") return Hooks.Run();
+            // "More options" (native/ShellMenu.cs): a crash in a shell extension ends this process quietly, with no error box
+            if (argv.Length > 0 && argv[0] == "--menu") SetErrorMode(0x3 /* SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX */);
             var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
             stdout.AutoFlush = false;
             Console.SetOut(stdout);
@@ -83,6 +87,7 @@ namespace Hopper
             // stdin closed (parent gone): give in-flight work a moment, then exit. Kept short: a helper
             // lingering after Hopper quits locks its own exe and breaks the next upgrade.
             for (int i = 0; i < 40 && Volatile.Read(ref pending) > 0; i++) Thread.Sleep(50);
+            KeepAlive.Wait(); // only after a "More options" command
             return 0;
         }
 
@@ -110,9 +115,13 @@ namespace Hopper
         {
             lock (OutLock)
             {
-                Console.Out.Write(s);
-                Console.Out.Write('\n');
-                Console.Out.Flush();
+                try
+                {
+                    Console.Out.Write(s);
+                    Console.Out.Write('\n');
+                    Console.Out.Flush();
+                }
+                catch (IOException) { } // Hopper has quit; a "More options" command may still be running here
             }
         }
 
@@ -142,18 +151,31 @@ namespace Hopper
                 case "openWithInvoke":
                     ui.Invoke(delegate { OpenWith.Invoke(Str(a, "path"), Str(a, "name")); });
                     return "true";
-                case "shellMenu":
+                // "More options" (native/ShellMenu.cs): read the Windows menu, fill a submenu, run an item, let go
+                case "menuOpen":
                 {
-                    // -> { invoked, verb? }. Interactive: returns when the Windows menu closes (native/ShellMenu.cs).
                     var paths = StrList(a, "paths");
                     string folder = Str(a, "folder");
-                    bool extended = Bool(a, "extended");
                     ShellMenu.Validate(paths, folder);
-                    object shown = null;
-                    bool probe = Bool(a, "probe");
-                    ui.Invoke(delegate { shown = ShellMenu.Show(paths, folder, extended, probe); });
-                    return Json.Serialize(shown);
+                    object items = null;
+                    ui.Invoke(delegate { items = ShellMenu.Open(Int(a, "token"), paths, folder, Bool(a, "extended")); });
+                    return Json.Serialize(items);
                 }
+                case "menuSub":
+                {
+                    object items = null;
+                    ui.Invoke(delegate { items = ShellMenu.Sub(Int(a, "token"), Int(a, "sub"), Bool(a, "again")); });
+                    return Json.Serialize(items);
+                }
+                case "menuInvoke":
+                {
+                    string verb = null;
+                    ui.Invoke(delegate { verb = ShellMenu.Invoke(Int(a, "token"), Int(a, "id"), Str(a, "sendTo")); });
+                    return Json.Serialize(verb);
+                }
+                case "menuClose":
+                    ui.Invoke(delegate { ShellMenu.Close(Int(a, "token")); });
+                    return "true";
                 case "recycleList": return Json.Serialize(Recycle.List());
                 case "recycleRestore": return Json.Serialize(Recycle.Restore(StrList(a, "paths")));
                 default: return PreviewTools.Dispatch(cmd, a); // preview helpers live in PreviewTools.cs
