@@ -25,7 +25,7 @@ Windows and to stay in the tray, and starts serving.
 publishes for that file **[checked: release assets carry a `digest` field; 2026.10.7 does]**. A
 file that does not match is deleted. (No internet access to GitHub from this PC? Download
 `cloudflared-windows-amd64.exe` elsewhere and use **I already have it…**.)
-Within a minute the bottom line turns green: *Online at ….trycloudflare.com*.
+Within a few minutes the bottom line turns green: *Online at ….trycloudflare.com*.
 
 **Step 3 — Connect the pointer.** The free tunnel gets a new address whenever this PC restarts.
 Hopper keeps the current address in a small note (a "gist") on the office's GitHub account, so

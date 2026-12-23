@@ -286,7 +286,7 @@
         {#if !st?.enabled}Not running on this PC.
         {:else if live}Online at <span class="mono">{st!.tunnel.base?.replace('https://', '')}</span>{st!.tunnel.since ? ` since ${fmtAgo(st!.tunnel.since)}` : ''}{st!.health ? ` · ${st!.health.activeDownloads} downloading · ${fmtSize(st!.health.bytesToday)} sent today` : ''}
         {:else if st.tunnel.error}{st.tunnel.error}
-        {:else if ok2}Connecting to the internet… (up to a minute)
+        {:else if ok2}Connecting to the internet… (can take a few minutes)
         {:else}Waiting for step 2.{/if}
       </span>
       <button type="button" class="btn" class:primary={ok1 && ok2 && (ok3 || fixed)} disabled={!!busy || !live} onclick={runTest}><Icon name="network" /> {busy === 'test' ? 'Testing…' : 'Test from the internet'}</button>

@@ -98,11 +98,13 @@ test('parseQuickUrl: the lines cloudflared prints', () => {
   assert.equal(V.parseQuickUrl('2026-11-10T08:00:01Z INF |  https://calm-river-12ab.trycloudflare.com                                                   |'), 'https://calm-river-12ab.trycloudflare.com')
   assert.equal(V.parseQuickUrl('INF |  https://Paper-Lamps-Xyz-Demo.trycloudflare.com  |'), 'https://paper-lamps-xyz-demo.trycloudflare.com')
   assert.equal(V.parseQuickUrl('\u001b[32mINF\u001b[0m https://abc.trycloudflare.com\u001b[0m'), 'https://abc.trycloudflare.com')
+  // Cloudflare's newer form, with a zone label (seen live on 2026-12-23)
+  assert.equal(V.parseQuickUrl('INF |  https://calm-river-demo-lamp.z1.trycloudflare.com  |'), 'https://calm-river-demo-lamp.z1.trycloudflare.com')
   for (const line of [
     'failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel": context deadline exceeded',
     'INF Requesting new quick Tunnel on trycloudflare.com...',
     'INF Thank you for trying Cloudflare Tunnel ... (https://www.cloudflare.com/website-terms/)',
-    'http://plain.trycloudflare.com', 'https://evil.trycloudflare.com.attacker.example/', 'https://trycloudflare.com', 'https://a.b.trycloudflare.com', 'https://-bad.trycloudflare.com', ''
+    'http://plain.trycloudflare.com', 'https://evil.trycloudflare.com.attacker.example/', 'https://trycloudflare.com', 'https://api.trycloudflare.com', 'https://a..trycloudflare.com', 'https://a.z1.trycloudflare.com.attacker.example', 'https://-bad.trycloudflare.com', ''
   ]) assert.equal(V.parseQuickUrl(line), null, line)
 })
 

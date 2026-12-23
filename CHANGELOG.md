@@ -4,6 +4,15 @@ All notable changes to Hopper (formerly Xplorer² Modern) are documented here. T
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.10.4] — 2026-12-23
+
+### Fixed
+- **Dexterity Share stuck at "Connecting to the internet…".** Cloudflare now sometimes gives a tunnel
+  an address with an extra part (`name.z1.trycloudflare.com`). Hopper did not recognise it and waited
+  for ever, so the share server never came online for clients or for other PCs.
+- Hopper waits up to ten minutes, not two, for a new tunnel address to answer. Cloudflare can take
+  longer than two minutes to publish one, and each address was thrown away just before it worked.
+
 ## [2.10.3] — 2026-11-25
 
 ### Changed

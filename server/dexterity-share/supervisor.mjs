@@ -17,9 +17,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // ---------------------------------------------------------------------------------------------
 // Pure helpers (unit tested)
 
-/** The address a quick tunnel prints, e.g. "|  https://calm-river-12ab.trycloudflare.com  |". */
+/**
+ * The address a quick tunnel prints, e.g. "|  https://calm-river-12ab.trycloudflare.com  |". Since
+ * December 2026 Cloudflare may add a zone label: "https://calm-river-12ab.z1.trycloudflare.com".
+ */
 export function parseQuickUrl(line) {
-  const m = /https:\/\/(?!api\.)([a-z0-9]+(?:-[a-z0-9]+)*)\.trycloudflare\.com(?![a-z0-9.-])/i.exec(String(line))
+  const m = /https:\/\/(?!api\.)(?:[a-z0-9]+(?:-+[a-z0-9]+)*\.)+trycloudflare\.com(?![a-z0-9.-])/i.exec(String(line))
   return m ? m[0].toLowerCase() : null
 }
 

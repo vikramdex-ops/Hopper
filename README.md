@@ -88,6 +88,8 @@ the coffee is ready, and never wonder whether a copy over the network really fin
   large code, what happens next), with a plain-text and a dark-mode version.
 - **2.10.3:** code e-mails tell clients not to reply to the shared address and to contact the person
   who shared the files instead.
+- **2.10.4:** Dexterity Share goes online again with the new kind of address Cloudflare gives out, and
+  waits longer for a new address to start working.
 
 ## What's new in 2.9
 

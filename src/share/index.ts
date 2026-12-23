@@ -139,7 +139,8 @@ async function apply() {
         protocol: '',
         publicCheck: true,
         checkSeconds: Number(process.env.HOPPER_SHARE_CHECK_SECONDS) || 60,
-        verifySeconds: 120
+        // Cloudflare can take several minutes to publish a new address in DNS: do not throw it away early
+        verifySeconds: 600
       },
       pointer: share.pointer?.gist ? { kind: 'gist', api: GITHUB_API, gistId: share.pointer.gist } : null
     },
