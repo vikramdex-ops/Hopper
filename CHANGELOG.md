@@ -4,7 +4,7 @@ All notable changes to Hopper (formerly Xplorer² Modern) are documented here. T
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.12.0] — 2026-12-23
 
 ### Changed
 - **More options opens in Hopper's own menu.** It used to bring up the Windows Explorer right-click

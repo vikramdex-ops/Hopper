@@ -75,6 +75,13 @@ the coffee is ready, and never wonder whether a copy over the network really fin
 </tr>
 </table>
 
+## What's new in 2.12
+
+- **More options in Hopper's own menu:** the commands other programs add (7-Zip, WinRAR, PDF editors,
+  *Send to*, *Open with*) open beside Hopper's right-click menu instead of in the Windows Explorer one.
+- **Win+R opens in Hopper:** with Hopper as the default file manager, folders, drives, `\\server` and
+  `\\server\share` open in Hopper, also when it is already running.
+
 ## What's new in 2.11
 
 - **Easier network drive mapping:** the **+** beside *This PC* opens *Map network drive*, where you pick
