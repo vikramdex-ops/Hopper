@@ -77,6 +77,7 @@
       { label: 'Open in new tab', icon: 'plus', run: () => pane.openTab(networkHostPath(c.name)) },
       { separator: true },
       { label: 'Sign in…', icon: 'lock', run: () => void net.signIn(c.name) },
+      { label: 'Map network drive…', icon: 'drive', run: () => void net.mapDrive(`\\\\${c.name}`) },
       { label: 'Add as a network place', icon: 'pin', run: () => addPlace(`\\\\${c.name}`) },
       { label: 'Copy path', icon: 'copyPath', run: () => void copy(`\\\\${c.name}`) }
     ])
@@ -102,6 +103,7 @@
       { label: 'Open', icon: 'open', run: () => openPlace(p) },
       { label: 'Open in new tab', icon: 'plus', run: () => void net.open(pane, p.path, { newTab: true }) },
       { separator: true },
+      { label: 'Map network drive…', icon: 'drive', run: () => void net.mapDrive(p.path) },
       { label: 'Rename…', icon: 'rename', run: () => void net.renamePlace(p.id) },
       { label: 'Remove', icon: 'delete', run: () => net.removePlace(p.id) },
       { label: 'Copy path', icon: 'copyPath', run: () => void copy(p.path) }

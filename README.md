@@ -75,6 +75,12 @@ the coffee is ready, and never wonder whether a copy over the network really fin
 </tr>
 </table>
 
+## What's new in 2.11
+
+- **Easier network drive mapping:** the **+** beside *This PC* opens *Map network drive*, where you pick
+  a computer and then its shared folder instead of typing the path. It is also in the right-click
+  menus of Network, computers and saved places.
+
 ## What's new in 2.10
 
 - **Client links for named people only.** When you create a client link, choose *Only these e-mail

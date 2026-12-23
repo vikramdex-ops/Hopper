@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   parseAddress, validHost, hostKey, samePlacePath, mergeComputers, visibleShares, netError, netCallError, isAccessDenied,
-  networkHostPath, networkHostOf, serverOnlyUnc, shareRootHost, defaultNetworkSettings
+  networkHostPath, networkHostOf, serverOnlyUnc, shareRootHost, defaultNetworkSettings, mappedAs
 } from '../../src/shared/network.ts'
 
 const ok = (input) => {
@@ -77,6 +77,13 @@ test('parseAddress: other addresses and bad names are refused', () => {
   refused('\\\\nas01\\' + 'x'.repeat(81), 'invalid')
   refused('\\\\nas01\\ok\\bad|folder', 'invalid')
   refused('\\\\nas01\\ok\\..', 'invalid')
+})
+
+test('mappedAs: finds the drive that already points at a folder', () => {
+  const drives = [{ root: 'C:\\' }, { root: 'Y:\\', remote: '\\\\nas01\\Projects' }, { root: 'z:\\', remote: '\\\\nas01\\Projects\\2026\\' }]
+  assert.equal(mappedAs('\\\\NAS01\\projects\\', drives), 'Y:')
+  assert.equal(mappedAs('//nas01/projects/2026', drives), 'Z:')
+  for (const p of ['\\\\nas01\\Project', '\\\\nas01\\Projects\\2025', '\\\\nas01', 'C:\\', '']) assert.equal(mappedAs(p, drives), null, p)
 })
 
 test('validHost and hostKey', () => {

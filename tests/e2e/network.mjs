@@ -123,6 +123,12 @@ async function installStubs() {
       if (r.ok) stub.signedIn = true
       return r
     }
+    stub.realMap = netApi.mapDrive
+    stub.realUnmap = netApi.unmapDrive
+    netApi.mapDrive = async (spec) => {
+      stub.log.push(['mapDrive', spec.remote, spec.letter, spec.reconnect])
+      return { ok: true, local: `${spec.letter}:`, remote: spec.remote }
+    }
     netApi.disconnect = async (server, forget) => {
       stub.log.push(['disconnect', server, forget])
       stub.signedIn = false
@@ -395,6 +401,59 @@ try {
     await rail.locator('button[aria-label="Show sidebar"]').click()
     await sidebar().waitFor({ timeout: 5000 })
   })
+
+  await check('Map network drive: from "This PC", pick a computer and then its shared folder (stubbed mapping)', async () => {
+    // a real scan may still be running after the restart above: let it end, then ask the stubs
+    await win.waitForFunction(() => window.__hopperNet.net.busy === 0, null, { timeout: 15000 })
+    await win.evaluate(() => window.__hopperNet.net.scan(true))
+    await win.locator('aside.sidebar button[aria-label="Map network drive"]').click()
+    const dlg = win.locator('[role=dialog]', { hasText: 'Map network drive' })
+    const folder = dlg.locator('input[aria-label="Shared folder"]')
+    const opt = (t) => dlg.locator('.pick .opt', { hasText: t }).first()
+    await opt('LOCKED-DEMO').or(opt('NAS-DEMO')).first().waitFor({ timeout: 5000 })
+    await win.screenshot({ path: path.join(SHOTS, 'map-drive-computers.png') })
+    // a computer on its own is not an error: its shared folders are listed
+    await folder.fill('\\\\files-demo')
+    await dlg.locator('button[type=submit]').click()
+    await opt('Archive').waitFor({ timeout: 5000 })
+    await opt('files-demo').click()
+    eq(await folder.inputValue(), '', 'back to the list of computers')
+    await opt('NAS-DEMO').click()
+    await dlg.locator('.pick .opt:not(.back)').first().waitFor({ timeout: 5000 })
+    const share = dlg.locator('.pick .opt:not(.back)').first()
+    const want = await share.getAttribute('title')
+    await share.click()
+    eq(await folder.inputValue(), want, 'the picked folder is filled in')
+    eq(await share.getAttribute('aria-pressed'), 'true', 'and highlighted')
+    await win.screenshot({ path: path.join(SHOTS, 'map-drive-shares.png') })
+    const letter = await dlg.locator('select').inputValue()
+    await dlg.locator('button[type=submit]').click()
+    await dlg.waitFor({ state: 'detached', timeout: 5000 })
+    eq(JSON.stringify(await win.evaluate(() => window.__netStub.log.filter((l) => l[0] === 'mapDrive').pop())), JSON.stringify(['mapDrive', want, letter, true]), 'what Hopper asked Windows for')
+  })
+
+  // Opt-in, because it maps a real drive for a moment: HOPPER_NET_REAL_SHARE=\\server\share
+  if (process.env.HOPPER_NET_REAL_SHARE)
+    await check('a real share maps, is recognised as mapped, and disconnects again', async () => {
+      const r = await win.evaluate(async (remote) => {
+        const { realMap, realUnmap } = window.__netStub
+        const app = window.__hopper
+        await app.refreshDrives()
+        const letter = [...'ZYXWVTSRQPONMLKJIHGFED'].find((l) => !app.drives.some((d) => d.root[0].toUpperCase() === l))
+        const m = await realMap({ letter, remote, reconnect: false })
+        if (!m.ok) return { m }
+        try {
+          await app.refreshDrives()
+          return { m, letter, drive: app.drives.find((d) => d.root[0].toUpperCase() === letter)?.remote }
+        } finally {
+          const u = await realUnmap(letter, false)
+          await app.refreshDrives()
+          if (!u.ok || app.drives.some((d) => d.root[0].toUpperCase() === letter)) throw new Error(`${letter}: was not disconnected`)
+        }
+      }, process.env.HOPPER_NET_REAL_SHARE)
+      ok(r.m.ok, JSON.stringify(r.m))
+      eq(r.drive?.toLowerCase(), process.env.HOPPER_NET_REAL_SHARE.toLowerCase(), 'drive points at the share')
+    })
 
   await check('Network command in the palette and tabs', async () => {
     await win.evaluate(() => { window.__hopper.active.openTab('\\\\NAS-DEMO'); return window.__hopper.active.load() })

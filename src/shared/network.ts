@@ -140,6 +140,13 @@ export function mappableUnc(path: string): string | null {
   return /^\\\\[^\\]+\\[^\\]+/.test(p) ? p : null
 }
 
+/** The drive ("Z:") that already points at this shared folder, or null. */
+export function mappedAs(unc: string, drives: readonly { root: string; remote?: string }[]): string | null {
+  const want = mappableUnc(unc)?.toLowerCase()
+  const d = want && drives.find((x) => x.remote && mappableUnc(x.remote)?.toLowerCase() === want)
+  return d ? d.root.slice(0, 2).toUpperCase() : null
+}
+
 // ---------------------------------------------------------------------------------------------
 // Discovery: merge what each source found into one list of computers
 
